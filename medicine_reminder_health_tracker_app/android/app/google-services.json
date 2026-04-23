@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "86048397758",
+    "project_id": "health-reminder-app-2026",
+    "storage_bucket": "health-reminder-app-2026.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:86048397758:android:b2db35ec6250a81ed5c1ef",
+        "android_client_info": {
+          "package_name": "com.example.medicine_reminder_health_tracker_app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "86048397758-vubi38g809370prb2i0m78s2ggp7gibb.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.medicine_reminder_health_tracker_app",
+            "certificate_hash": "ef38a987d5a4bec7c61cd55bb1609bc885be8bd2"
+          }
+        },
+        {
+          "client_id": "86048397758-5q39q3e068btega6pg0c8ul362cpg6o4.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBMYOKCAFfedyYnitXo2HxbXnodyi9IxOI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "86048397758-5q39q3e068btega6pg0c8ul362cpg6o4.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "86048397758-0dq2279n6b2uk5n5romp0g3ilg740i9p.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.medicineReminderHealthTrackerApp"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
