@@ -7,11 +7,22 @@ class DatabaseService {
 
   // Medicine CRUD operations
   Future<void> addMedicine(Medicine medicine) async {
-    await _firestore.collection('medicines').add(medicine.toMap());
+    if (medicine.id == null) {
+      await _firestore.collection('medicines').add(medicine.toMap());
+      return;
+    }
+
+    await _firestore
+        .collection('medicines')
+        .doc(medicine.id)
+        .set(medicine.toMap());
   }
 
   Future<void> updateMedicine(Medicine medicine) async {
-    await _firestore.collection('medicines').doc(medicine.id).update(medicine.toMap());
+    await _firestore
+        .collection('medicines')
+        .doc(medicine.id)
+        .update(medicine.toMap());
   }
 
   Future<void> deleteMedicine(String medicineId) async {
@@ -22,12 +33,13 @@ class DatabaseService {
     return _firestore
         .collection('medicines')
         .where('userId', isEqualTo: userId)
-        .orderBy('createdAt', descending: true)
         .snapshots()
         .map((snapshot) {
-          return snapshot.docs.map((doc) {
+          final medicines = snapshot.docs.map((doc) {
             return Medicine.fromMap(doc.id, doc.data());
           }).toList();
+          medicines.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+          return medicines;
         });
   }
 
@@ -35,13 +47,14 @@ class DatabaseService {
     return _firestore
         .collection('medicines')
         .where('userId', isEqualTo: userId)
-        .where('isActive', isEqualTo: true)
-        .orderBy('createdAt', descending: true)
         .snapshots()
         .map((snapshot) {
-          return snapshot.docs.map((doc) {
-            return Medicine.fromMap(doc.id, doc.data());
-          }).toList();
+          final medicines = snapshot.docs
+              .map((doc) => Medicine.fromMap(doc.id, doc.data()))
+              .where((medicine) => medicine.isActive)
+              .toList();
+          medicines.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+          return medicines;
         });
   }
 
@@ -51,7 +64,10 @@ class DatabaseService {
   }
 
   Future<void> updateHealthRecord(HealthRecord record) async {
-    await _firestore.collection('healthRecords').doc(record.id).update(record.toMap());
+    await _firestore
+        .collection('healthRecords')
+        .doc(record.id)
+        .update(record.toMap());
   }
 
   Future<void> deleteHealthRecord(String recordId) async {
@@ -62,12 +78,13 @@ class DatabaseService {
     return _firestore
         .collection('healthRecords')
         .where('userId', isEqualTo: userId)
-        .orderBy('date', descending: true)
         .snapshots()
         .map((snapshot) {
-          return snapshot.docs.map((doc) {
+          final records = snapshot.docs.map((doc) {
             return HealthRecord.fromMap(doc.id, doc.data());
           }).toList();
+          records.sort((a, b) => b.date.compareTo(a.date));
+          return records;
         });
   }
 
@@ -79,14 +96,17 @@ class DatabaseService {
     return _firestore
         .collection('healthRecords')
         .where('userId', isEqualTo: userId)
-        .where('date', isGreaterThanOrEqualTo: startDate.toIso8601String())
-        .where('date', isLessThanOrEqualTo: endDate.toIso8601String())
-        .orderBy('date', descending: true)
         .snapshots()
         .map((snapshot) {
-          return snapshot.docs.map((doc) {
-            return HealthRecord.fromMap(doc.id, doc.data());
-          }).toList();
+          final records = snapshot.docs
+              .map((doc) => HealthRecord.fromMap(doc.id, doc.data()))
+              .where((record) {
+                return !record.date.isBefore(startDate) &&
+                    !record.date.isAfter(endDate);
+              })
+              .toList();
+          records.sort((a, b) => b.date.compareTo(a.date));
+          return records;
         });
   }
 }
