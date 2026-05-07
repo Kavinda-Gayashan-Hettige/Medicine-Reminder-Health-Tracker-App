@@ -26,13 +26,17 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
   final _nameController = TextEditingController();
   final _dosageController = TextEditingController();
   final _notesController = TextEditingController();
-  
+
   String _selectedFrequency = MedicineFrequency.onceDaily;
   DateTime _startDate = DateTime.now();
   DateTime? _endDate;
   List<TimeOfDay> _reminderTimes = [TimeOfDay.now()];
-  
+
   bool _isLoading = false;
+
+  int _notificationIdFor(String medicineId, int index) {
+    return int.parse('${medicineId.hashCode.abs()}$index') % 2147483647;
+  }
 
   @override
   void initState() {
@@ -44,20 +48,32 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
       _selectedFrequency = widget.medicine!.frequency;
       _startDate = widget.medicine!.startDate;
       _endDate = widget.medicine!.endDate;
-      _reminderTimes = widget.medicine!.reminderTimes.map((t) => 
-        TimeOfDay.fromDateTime(t)).toList();
+      _reminderTimes = widget.medicine!.reminderTimes
+          .map((t) => TimeOfDay.fromDateTime(t))
+          .toList();
     }
   }
 
   Future<void> _saveMedicine() async {
     if (_formKey.currentState!.validate()) {
       setState(() => _isLoading = true);
-      
-      final reminderDateTimes = _reminderTimes.map((time) => 
-        DateTime(_startDate.year, _startDate.month, _startDate.day, time.hour, time.minute)
-      ).toList();
-      
+
+      final medicineId = widget.medicine?.id ??
+          DateTime.now().millisecondsSinceEpoch.toString();
+      final reminderDateTimes = _reminderTimes
+          .map(
+            (time) => DateTime(
+              _startDate.year,
+              _startDate.month,
+              _startDate.day,
+              time.hour,
+              time.minute,
+            ),
+          )
+          .toList();
+
       final medicine = Medicine(
+        id: medicineId,
         userId: widget.userId,
         name: _nameController.text,
         dosage: _dosageController.text,
@@ -72,28 +88,48 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
       if (widget.medicine == null) {
         await widget.databaseService.addMedicine(medicine);
       } else {
-        medicine.id = widget.medicine!.id;
         await widget.databaseService.updateMedicine(medicine);
       }
-      
-      // Schedule notifications
+
+      await NotificationService.cancelNotificationsByIds(
+        List.generate(10, (index) => _notificationIdFor(medicineId, index)),
+      );
+
       for (int i = 0; i < reminderDateTimes.length; i++) {
+        final notificationId = _notificationIdFor(medicineId, i);
+        final reminderTime = reminderDateTimes[i];
+        DateTime scheduleTime = DateTime(
+          reminderTime.year,
+          reminderTime.month,
+          reminderTime.day,
+          reminderTime.hour,
+          reminderTime.minute,
+        );
+
+        if (scheduleTime.isBefore(DateTime.now())) {
+          scheduleTime = scheduleTime.add(const Duration(days: 1));
+        }
+
         await NotificationService.scheduleNotification(
-          id: DateTime.now().millisecondsSinceEpoch + i,
+          id: notificationId,
           title: 'Medicine Reminder',
-          body: 'Time to take ${_nameController.text} - ${_dosageController.text}',
-          scheduledTime: reminderDateTimes[i],
+          body:
+              'Time to take ${_nameController.text}\nDosage: ${_dosageController.text}',
+          scheduledTime: scheduleTime,
+          payload: 'medicine_${medicine.id}_$i',
         );
       }
-      
+
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(widget.medicine == null ? 'Medicine added!' : 'Medicine updated!')),
+          const SnackBar(content: Text('Medicine added with reminders!')),
         );
         Navigator.pop(context);
       }
-      
-      setState(() => _isLoading = false);
     }
   }
 
@@ -101,7 +137,11 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.medicine == null ? AppStrings.addMedicine : AppStrings.editMedicine),
+        title: Text(
+          widget.medicine == null
+              ? AppStrings.addMedicine
+              : AppStrings.editMedicine,
+        ),
         backgroundColor: AppColors.primary,
       ),
       body: SingleChildScrollView(
@@ -184,7 +224,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
               ),
               ListTile(
                 title: const Text(AppStrings.endDate),
-                subtitle: Text(_endDate != null 
+                subtitle: Text(_endDate != null
                     ? DateFormat('yyyy-MM-dd').format(_endDate!)
                     : 'Not set'),
                 leading: const Icon(Icons.calendar_today),
@@ -267,7 +307,11 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                   ),
                   child: _isLoading
                       ? const CircularProgressIndicator()
-                      : Text(widget.medicine == null ? 'Add Medicine' : 'Update Medicine'),
+                      : Text(
+                          widget.medicine == null
+                              ? 'Add Medicine'
+                              : 'Update Medicine',
+                        ),
                 ),
               ),
             ],
