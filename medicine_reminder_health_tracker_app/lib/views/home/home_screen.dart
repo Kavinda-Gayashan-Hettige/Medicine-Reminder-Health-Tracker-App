@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../services/auth_service.dart';
 import '../../services/database_service.dart';
+import '../../services/notification_service.dart';
 import '../../core/constants.dart';
 import '../medicine/add_medicine_screen.dart';
 import '../medicine/medicine_list_screen.dart';
@@ -39,8 +40,14 @@ class _HomeScreenState extends State<HomeScreen> {
       body: _selectedIndex == 0
           ? HomeDashboard(userId: userId!, databaseService: _databaseService)
           : _selectedIndex == 1
-          ? MedicineListScreen(userId: userId!, databaseService: _databaseService)
-          : HealthTrackerScreen(userId: userId!, databaseService: _databaseService),
+              ? MedicineListScreen(
+                  userId: userId!,
+                  databaseService: _databaseService,
+                )
+              : HealthTrackerScreen(
+                  userId: userId!,
+                  databaseService: _databaseService,
+                ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _selectedIndex,
         onTap: (index) {
@@ -67,20 +74,50 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       floatingActionButton: _selectedIndex == 1
           ? FloatingActionButton(
+              child: const Icon(Icons.add),
               onPressed: () {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
                     builder: (context) => AddMedicineScreen(
-                      userId: userId,
+                      userId: userId!,
                       databaseService: _databaseService,
                     ),
                   ),
                 );
               },
-              child: const Icon(Icons.add),
             )
-          : null,
+          : _selectedIndex == 0
+              ? FloatingActionButton(
+                  child: const Icon(Icons.notifications_active),
+                  onPressed: () async {
+                    await NotificationService.showInstantNotification(
+                      id: 999,
+                      title: 'Test Notification',
+                      body: 'This is a test notification!',
+                    );
+
+                    await NotificationService.scheduleNotification(
+                      id: 888,
+                      title: 'Scheduled Test',
+                      body: 'This notification was scheduled 10 seconds ago!',
+                      scheduledTime: DateTime.now().add(
+                        const Duration(seconds: 10),
+                      ),
+                    );
+
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Test notification sent! Check your notifications.',
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                )
+              : null,
     );
   }
 }
