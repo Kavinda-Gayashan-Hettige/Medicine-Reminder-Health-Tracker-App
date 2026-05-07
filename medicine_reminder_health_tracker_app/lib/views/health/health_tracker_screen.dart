@@ -4,6 +4,7 @@ import 'package:fl_chart/fl_chart.dart';
 import '../../core/constants.dart';
 import '../../models/health_record.dart';
 import '../../services/database_service.dart';
+import '../../services/notification_service.dart';
 
 class HealthTrackerScreen extends StatefulWidget {
   final String userId;
@@ -22,10 +23,10 @@ class HealthTrackerScreen extends StatefulWidget {
 class _HealthTrackerScreenState extends State<HealthTrackerScreen> {
   final _formKey = GlobalKey<FormState>();
   final _notesController = TextEditingController();
-  
+
   DateTime _selectedDate = DateTime.now();
   final String? _selectedMetric = 'Blood Pressure';
-  
+
   // Health metrics controllers
   final _systolicController = TextEditingController();
   final _diastolicController = TextEditingController();
@@ -101,7 +102,8 @@ class _HealthTrackerScreenState extends State<HealthTrackerScreen> {
                   children: [
                     const Text(
                       'Vital Signs',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      style:
+                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 16),
                     Row(
@@ -159,7 +161,7 @@ class _HealthTrackerScreenState extends State<HealthTrackerScreen> {
                             controller: _temperatureController,
                             decoration: const InputDecoration(
                               labelText: 'Temperature',
-                              hintText: '°C',
+                              hintText: 'C',
                               border: OutlineInputBorder(),
                             ),
                             keyboardType: TextInputType.number,
@@ -232,7 +234,8 @@ class _HealthTrackerScreenState extends State<HealthTrackerScreen> {
 
         if (records.isEmpty) {
           return const Center(
-            child: Text('No health records found. Add some records to see charts!'),
+            child:
+                Text('No health records found. Add some records to see charts!'),
           );
         }
 
@@ -252,7 +255,10 @@ class _HealthTrackerScreenState extends State<HealthTrackerScreen> {
                     children: [
                       const Text(
                         'Blood Pressure Trend',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       const SizedBox(height: 16),
                       SizedBox(
@@ -277,7 +283,10 @@ class _HealthTrackerScreenState extends State<HealthTrackerScreen> {
                     children: [
                       const Text(
                         'Heart Rate Trend',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       const SizedBox(height: 16),
                       SizedBox(
@@ -290,6 +299,15 @@ class _HealthTrackerScreenState extends State<HealthTrackerScreen> {
                   ),
                 ),
               ),
+              const SizedBox(height: 16),
+              Text(
+                'Saved Records',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+              ),
+              const SizedBox(height: 8),
+              ...records.map(_buildHealthRecordCard),
             ],
           ),
         );
@@ -300,7 +318,7 @@ class _HealthTrackerScreenState extends State<HealthTrackerScreen> {
   LineChartData _buildBloodPressureChart(List<HealthRecord> records) {
     List<FlSpot> systolicSpots = [];
     List<FlSpot> diastolicSpots = [];
-    
+
     for (int i = 0; i < records.length; i++) {
       final record = records[i];
       if (record.bloodPressureSystolic != null) {
@@ -336,7 +354,7 @@ class _HealthTrackerScreenState extends State<HealthTrackerScreen> {
 
   LineChartData _buildHeartRateChart(List<HealthRecord> records) {
     List<FlSpot> spots = [];
-    
+
     for (int i = 0; i < records.length; i++) {
       final record = records[i];
       if (record.heartRate != null) {
@@ -365,38 +383,136 @@ class _HealthTrackerScreenState extends State<HealthTrackerScreen> {
       final record = HealthRecord(
         userId: widget.userId,
         date: _selectedDate,
-        bloodPressureSystolic: _systolicController.text.isNotEmpty 
-            ? double.parse(_systolicController.text) : null,
-        bloodPressureDiastolic: _diastolicController.text.isNotEmpty 
-            ? double.parse(_diastolicController.text) : null,
-        heartRate: _heartRateController.text.isNotEmpty 
-            ? double.parse(_heartRateController.text) : null,
-        bloodSugar: _bloodSugarController.text.isNotEmpty 
-            ? double.parse(_bloodSugarController.text) : null,
-        temperature: _temperatureController.text.isNotEmpty 
-            ? double.parse(_temperatureController.text) : null,
-        weight: _weightController.text.isNotEmpty 
-            ? double.parse(_weightController.text) : null,
+        bloodPressureSystolic: _readOptionalNumber(_systolicController),
+        bloodPressureDiastolic: _readOptionalNumber(_diastolicController),
+        heartRate: _readOptionalNumber(_heartRateController),
+        bloodSugar: _readOptionalNumber(_bloodSugarController),
+        temperature: _readOptionalNumber(_temperatureController),
+        weight: _readOptionalNumber(_weightController),
         notes: _notesController.text.isNotEmpty ? _notesController.text : null,
       );
 
       await widget.databaseService.addHealthRecord(record);
-      
+
+      final alerts = _buildHealthAlerts(record);
+      if (alerts.isNotEmpty) {
+        await NotificationService.showInstantNotification(
+          id: DateTime.now().millisecondsSinceEpoch.remainder(100000),
+          title: 'Health Alert',
+          body: alerts.join('\n'),
+          payload: 'health_alert',
+        );
+      }
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Health record saved!')),
+          SnackBar(
+            content: Text(
+              alerts.isEmpty
+                  ? 'Health record saved!'
+                  : 'Health record saved. ${alerts.length} alert(s) found.',
+            ),
+            backgroundColor: alerts.isEmpty ? null : AppColors.danger,
+          ),
         );
-        
-        // Clear form
-        _systolicController.clear();
-        _diastolicController.clear();
-        _heartRateController.clear();
-        _bloodSugarController.clear();
-        _temperatureController.clear();
-        _weightController.clear();
-        _notesController.clear();
+
+        DefaultTabController.of(context).animateTo(1);
       }
     }
+  }
+
+  Widget _buildHealthRecordCard(HealthRecord record) {
+    final values = <String>[
+      if (record.bloodPressureSystolic != null)
+        'Systolic BP: ${_formatValue(record.bloodPressureSystolic!)} mmHg',
+      if (record.bloodPressureDiastolic != null)
+        'Diastolic BP: ${_formatValue(record.bloodPressureDiastolic!)} mmHg',
+      if (record.heartRate != null)
+        'Heart Rate: ${_formatValue(record.heartRate!)} bpm',
+      if (record.bloodSugar != null)
+        'Blood Sugar: ${_formatValue(record.bloodSugar!)} mg/dL',
+      if (record.temperature != null)
+        'Temperature: ${_formatValue(record.temperature!)} C',
+      if (record.weight != null) 'Weight: ${_formatValue(record.weight!)} kg',
+      if (record.notes != null && record.notes!.trim().isNotEmpty)
+        'Notes: ${record.notes}',
+    ];
+
+    return Card(
+      elevation: 2,
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: ListTile(
+        leading: const Icon(Icons.monitor_heart, color: AppColors.primary),
+        title: Text(DateFormat('yyyy-MM-dd').format(record.date)),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 8.0),
+          child: Text(values.isEmpty ? 'No values recorded' : values.join('\n')),
+        ),
+      ),
+    );
+  }
+
+  double? _readOptionalNumber(TextEditingController controller) {
+    final text = controller.text.trim();
+    if (text.isEmpty) return null;
+    return double.parse(text);
+  }
+
+  List<String> _buildHealthAlerts(HealthRecord record) {
+    final alerts = <String>[];
+
+    final systolic = record.bloodPressureSystolic;
+    final diastolic = record.bloodPressureDiastolic;
+    if (systolic != null && systolic < 90) {
+      alerts.add('Systolic BP is low: ${_formatValue(systolic)} mmHg');
+    } else if (systolic != null && systolic >= 140) {
+      alerts.add('Systolic BP is high: ${_formatValue(systolic)} mmHg');
+    }
+
+    if (diastolic != null && diastolic < 60) {
+      alerts.add('Diastolic BP is low: ${_formatValue(diastolic)} mmHg');
+    } else if (diastolic != null && diastolic >= 90) {
+      alerts.add('Diastolic BP is high: ${_formatValue(diastolic)} mmHg');
+    }
+
+    final heartRate = record.heartRate;
+    if (heartRate != null && heartRate < 60) {
+      alerts.add('Heart rate is low: ${_formatValue(heartRate)} bpm');
+    } else if (heartRate != null && heartRate > 100) {
+      alerts.add('Heart rate is high: ${_formatValue(heartRate)} bpm');
+    }
+
+    final bloodSugar = record.bloodSugar;
+    if (bloodSugar != null && bloodSugar < 70) {
+      alerts.add('Blood sugar is low: ${_formatValue(bloodSugar)} mg/dL');
+    } else if (bloodSugar != null && bloodSugar > 180) {
+      alerts.add('Blood sugar is high: ${_formatValue(bloodSugar)} mg/dL');
+    }
+
+    final temperature = record.temperature;
+    if (temperature != null && temperature < 35) {
+      alerts.add('Temperature is low: ${_formatValue(temperature)} C');
+    } else if (temperature != null && temperature >= 38) {
+      alerts.add('Temperature is high: ${_formatValue(temperature)} C');
+    }
+
+    final weight = record.weight;
+    if (weight != null && weight < 35) {
+      alerts.add('Weight is very low: ${_formatValue(weight)} kg');
+    } else if (weight != null && weight > 150) {
+      alerts.add('Weight is very high: ${_formatValue(weight)} kg');
+    }
+
+    return alerts;
+  }
+
+  String _formatValue(double value) {
+    return value == value.roundToDouble()
+        ? value.toStringAsFixed(0)
+        : value.toStringAsFixed(1);
   }
 
   @override
@@ -411,3 +527,4 @@ class _HealthTrackerScreenState extends State<HealthTrackerScreen> {
     super.dispose();
   }
 }
+
