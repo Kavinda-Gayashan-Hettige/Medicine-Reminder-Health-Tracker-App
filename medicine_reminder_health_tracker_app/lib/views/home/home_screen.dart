@@ -80,7 +80,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   context,
                   MaterialPageRoute(
                     builder: (context) => AddMedicineScreen(
-                      userId: userId!,
+                      userId: userId,
                       databaseService: _databaseService,
                     ),
                   ),
@@ -91,6 +91,8 @@ class _HomeScreenState extends State<HomeScreen> {
               ? FloatingActionButton(
                   child: const Icon(Icons.notifications_active),
                   onPressed: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+
                     await NotificationService.showInstantNotification(
                       id: 999,
                       title: 'Test Notification',
@@ -107,7 +109,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     );
 
                     if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
+                      messenger.showSnackBar(
                         const SnackBar(
                           content: Text(
                             'Test notification sent! Check your notifications.',
@@ -139,33 +141,42 @@ class HomeDashboard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Card(
-            elevation: 4,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(20.0),
-              child: Column(
-                children: [
-                  const Icon(
-                    Icons.medication,
-                    size: 48,
-                    color: AppColors.primary,
+          FutureBuilder<String>(
+            future: context.read<AuthService>().getCurrentUserName(),
+            builder: (context, snapshot) {
+              final userName = snapshot.data ?? 'User';
+
+              return Card(
+                elevation: 4,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(20.0),
+                  child: Column(
+                    children: [
+                      const Icon(
+                        Icons.medication,
+                        size: 48,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Hello, $userName',
+                        style: Theme.of(context).textTheme.headlineSmall,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Track your medicines and health easily',
+                        style: TextStyle(color: AppColors.textSecondary),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Welcome to Medicine Tracker',
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Track your medicines and health easily',
-                    style: TextStyle(color: AppColors.textSecondary),
-                  ),
-                ],
-              ),
-            ),
+                ),
+              );
+            },
           ),
           const SizedBox(height: 24),
           Text(

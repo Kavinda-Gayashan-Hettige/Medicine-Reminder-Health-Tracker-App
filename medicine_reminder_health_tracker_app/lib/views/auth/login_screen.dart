@@ -22,25 +22,33 @@ class _LoginScreenState extends State<LoginScreen> {
     if (_formKey.currentState!.validate()) {
       setState(() => _isLoading = true);
       try {
-        await context.read<AuthService>().signIn(
-          email: _emailController.text.trim(),
-          password: _passwordController.text,
-        );
+        final userName = await context.read<AuthService>().signIn(
+              email: _emailController.text.trim(),
+              password: _passwordController.text,
+            );
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Login successful!')),
+            SnackBar(content: Text('Hello, $userName')),
           );
         }
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(e.toString())),
+            SnackBar(content: Text(_friendlyAuthMessage(e))),
           );
         }
       } finally {
         if (mounted) setState(() => _isLoading = false);
       }
     }
+  }
+
+  String _friendlyAuthMessage(Object error) {
+    final message = error.toString();
+    if (message.contains('type ') || message.contains('PigeonUserDetails')) {
+      return 'Login wenna podi problem ekak awa. Please try again.';
+    }
+    return message;
   }
 
   @override
@@ -78,7 +86,10 @@ class _LoginScreenState extends State<LoginScreen> {
                         const SizedBox(height: 16),
                         Text(
                           AppStrings.appName,
-                          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                          style: Theme.of(context)
+                              .textTheme
+                              .headlineMedium
+                              ?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: AppColors.primary,
                               ),
@@ -112,10 +123,13 @@ class _LoginScreenState extends State<LoginScreen> {
                             prefixIcon: const Icon(Icons.lock),
                             suffixIcon: IconButton(
                               icon: Icon(
-                                _obscurePassword ? Icons.visibility : Icons.visibility_off,
+                                _obscurePassword
+                                    ? Icons.visibility
+                                    : Icons.visibility_off,
                               ),
                               onPressed: () {
-                                setState(() => _obscurePassword = !_obscurePassword);
+                                setState(
+                                    () => _obscurePassword = !_obscurePassword);
                               },
                             ),
                             border: OutlineInputBorder(
