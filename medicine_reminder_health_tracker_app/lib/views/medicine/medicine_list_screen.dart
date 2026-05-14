@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../core/constants.dart';
-import '../../models/medicine.dart';
 import '../../services/database_service.dart';
 import 'add_medicine_screen.dart';
 

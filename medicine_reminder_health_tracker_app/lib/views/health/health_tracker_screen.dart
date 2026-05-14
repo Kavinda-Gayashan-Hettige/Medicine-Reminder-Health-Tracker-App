@@ -25,7 +25,6 @@ class _HealthTrackerScreenState extends State<HealthTrackerScreen> {
   final _notesController = TextEditingController();
 
   DateTime _selectedDate = DateTime.now();
-  final String? _selectedMetric = 'Blood Pressure';
 
   // Health metrics controllers
   final _systolicController = TextEditingController();
@@ -33,6 +32,7 @@ class _HealthTrackerScreenState extends State<HealthTrackerScreen> {
   final _heartRateController = TextEditingController();
   final _bloodSugarController = TextEditingController();
   final _temperatureController = TextEditingController();
+  final _heightController = TextEditingController();
   final _weightController = TextEditingController();
 
   @override
@@ -165,22 +165,73 @@ class _HealthTrackerScreenState extends State<HealthTrackerScreen> {
                               border: OutlineInputBorder(),
                             ),
                             keyboardType: TextInputType.number,
+                            onChanged: (_) => setState(() {}),
                           ),
                         ),
                         const SizedBox(width: 16),
                         Expanded(
                           child: TextFormField(
-                            controller: _weightController,
+                            controller: _heightController,
                             decoration: const InputDecoration(
-                              labelText: 'Weight',
-                              hintText: 'kg',
+                              labelText: 'Height',
+                              hintText: 'cm',
                               border: OutlineInputBorder(),
                             ),
                             keyboardType: TextInputType.number,
+                            onChanged: (_) => setState(() {}),
                           ),
                         ),
                       ],
                     ),
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _weightController,
+                      decoration: const InputDecoration(
+                        labelText: 'Weight',
+                        hintText: 'kg',
+                        border: OutlineInputBorder(),
+                      ),
+                      keyboardType: TextInputType.number,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    const SizedBox(height: 16),
+                    if (_calculateBmi(
+                            _readOptionalNumber(_weightController),
+                            _readOptionalNumber(_heightController)) !=
+                        null)
+                      Card(
+                        color: AppColors.secondary.withAlpha(20),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12.0),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text(
+                                'BMI',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              Text(
+                                _formatValue(
+                                  _calculateBmi(
+                                      _readOptionalNumber(_weightController),
+                                      _readOptionalNumber(_heightController))!
+                                      .toDouble(),
+                                ),
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -380,6 +431,10 @@ class _HealthTrackerScreenState extends State<HealthTrackerScreen> {
 
   Future<void> _saveHealthRecord() async {
     if (_formKey.currentState!.validate()) {
+      final weight = _readOptionalNumber(_weightController);
+      final heightCm = _readOptionalNumber(_heightController);
+      final bmiValue = _calculateBmi(weight, heightCm);
+
       final record = HealthRecord(
         userId: widget.userId,
         date: _selectedDate,
@@ -388,7 +443,9 @@ class _HealthTrackerScreenState extends State<HealthTrackerScreen> {
         heartRate: _readOptionalNumber(_heartRateController),
         bloodSugar: _readOptionalNumber(_bloodSugarController),
         temperature: _readOptionalNumber(_temperatureController),
-        weight: _readOptionalNumber(_weightController),
+        heightCm: heightCm,
+        weight: weight,
+        bmi: bmiValue,
         notes: _notesController.text.isNotEmpty ? _notesController.text : null,
       );
 
@@ -434,6 +491,8 @@ class _HealthTrackerScreenState extends State<HealthTrackerScreen> {
       if (record.temperature != null)
         'Temperature: ${_formatValue(record.temperature!)} C',
       if (record.weight != null) 'Weight: ${_formatValue(record.weight!)} kg',
+      if (record.heightCm != null) 'Height: ${_formatValue(record.heightCm!)} cm',
+      if (record.bmi != null) 'BMI: ${_formatValue(record.bmi!)}',
       if (record.notes != null && record.notes!.trim().isNotEmpty)
         'Notes: ${record.notes}',
     ];
@@ -451,14 +510,64 @@ class _HealthTrackerScreenState extends State<HealthTrackerScreen> {
           padding: const EdgeInsets.only(top: 8.0),
           child: Text(values.isEmpty ? 'No values recorded' : values.join('\n')),
         ),
+        trailing: IconButton(
+          tooltip: 'Delete record',
+          icon: const Icon(Icons.delete_outline, color: AppColors.danger),
+          onPressed: record.id == null
+              ? null
+              : () => _confirmDeleteHealthRecord(record),
+        ),
       ),
     );
+  }
+
+  Future<void> _confirmDeleteHealthRecord(HealthRecord record) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Health Record'),
+        content: Text(
+          'Delete the record from ${DateFormat('yyyy-MM-dd').format(record.date)}?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true || record.id == null) {
+      return;
+    }
+
+    try {
+      await widget.databaseService.deleteHealthRecord(record.id!);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Health record deleted')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to delete record: $error')),
+        );
+      }
+    }
   }
 
   double? _readOptionalNumber(TextEditingController controller) {
     final text = controller.text.trim();
     if (text.isEmpty) return null;
-    return double.parse(text);
+    return double.tryParse(text);
   }
 
   List<String> _buildHealthAlerts(HealthRecord record) {
@@ -506,7 +615,29 @@ class _HealthTrackerScreenState extends State<HealthTrackerScreen> {
       alerts.add('Weight is very high: ${_formatValue(weight)} kg');
     }
 
+    final bmi = record.bmi;
+    if (bmi != null) {
+      if (bmi < 18.5) {
+        alerts.add('BMI is low (${_formatValue(bmi)}): underweight');
+      } else if (bmi >= 25 && bmi < 30) {
+        alerts.add('BMI is high (${_formatValue(bmi)}): overweight');
+      } else if (bmi >= 30) {
+        alerts.add('BMI is very high (${_formatValue(bmi)}): obese');
+      }
+    }
+
     return alerts;
+  }
+
+  double? _calculateBmi(double? weight, double? heightCm) {
+    if (weight == null || heightCm == null || heightCm <= 0) {
+      return null;
+    }
+    final heightMeters = heightCm / 100;
+    if (heightMeters <= 0) {
+      return null;
+    }
+    return weight / (heightMeters * heightMeters);
   }
 
   String _formatValue(double value) {
@@ -522,6 +653,7 @@ class _HealthTrackerScreenState extends State<HealthTrackerScreen> {
     _heartRateController.dispose();
     _bloodSugarController.dispose();
     _temperatureController.dispose();
+    _heightController.dispose();
     _weightController.dispose();
     _notesController.dispose();
     super.dispose();

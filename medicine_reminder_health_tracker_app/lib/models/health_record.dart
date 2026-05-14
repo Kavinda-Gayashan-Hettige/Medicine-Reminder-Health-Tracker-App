@@ -7,7 +7,9 @@ class HealthRecord {
   double? heartRate;
   double? bloodSugar;
   double? temperature;
+  double? heightCm;
   double? weight;
+  double? bmi;
   String? notes;
 
   HealthRecord({
@@ -19,7 +21,9 @@ class HealthRecord {
     this.heartRate,
     this.bloodSugar,
     this.temperature,
+    this.heightCm,
     this.weight,
+    this.bmi,
     this.notes,
   });
 
@@ -32,7 +36,9 @@ class HealthRecord {
       'heartRate': heartRate,
       'bloodSugar': bloodSugar,
       'temperature': temperature,
+      'heightCm': heightCm,
       'weight': weight,
+      'bmi': bmi,
       'notes': notes,
     };
   }
@@ -47,7 +53,9 @@ class HealthRecord {
       heartRate: map['heartRate']?.toDouble(),
       bloodSugar: map['bloodSugar']?.toDouble(),
       temperature: map['temperature']?.toDouble(),
+      heightCm: map['heightCm']?.toDouble(),
       weight: map['weight']?.toDouble(),
+      bmi: map['bmi']?.toDouble(),
       notes: map['notes'],
     );
   }
