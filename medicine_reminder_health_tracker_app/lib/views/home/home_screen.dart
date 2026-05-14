@@ -24,6 +24,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final authService = context.read<AuthService>();
     final userId = authService.currentUser?.uid;
 
+    if (userId == null) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: const Text(AppStrings.appName),
@@ -38,14 +44,14 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       body: _selectedIndex == 0
-          ? HomeDashboard(userId: userId!, databaseService: _databaseService)
+          ? HomeDashboard(userId: userId, databaseService: _databaseService)
           : _selectedIndex == 1
               ? MedicineListScreen(
-                  userId: userId!,
+                  userId: userId,
                   databaseService: _databaseService,
                 )
               : HealthTrackerScreen(
-                  userId: userId!,
+                  userId: userId,
                   databaseService: _databaseService,
                 ),
       bottomNavigationBar: BottomNavigationBar(
